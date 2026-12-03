@@ -1,0 +1,357 @@
+openapi: 3.1.0
+info:
+  title: Bank RAG BFF API
+  version: 0.2.0
+  description: |
+    银行智能问答 APP 后端 BFF 接口契约（P1）。
+    统一前缀 /api/v1；RAG 能力由 RAGFlow 提供；演示登录固定账号 root/123。
+servers:
+  - url: http://localhost:8000
+tags:
+  - name: system
+  - name: auth
+  - name: knowledge-bases
+  - name: documents
+  - name: chat
+  - name: rag
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    CurrentUser:
+      type: object
+      properties:
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+    TokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+        user:
+          $ref: "#/components/schemas/CurrentUser"
+    KBCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+    ChunkOut:
+      type: object
+      properties:
+        id:
+          type: string
+        content:
+          type: string
+        document_id:
+          type: string
+        document_name:
+          type: string
+        similarity:
+          type: number
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: 健康检查
+      responses:
+        "200":
+          description: OK
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: 登录（root/123）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          description: 用户名或密码错误
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: 退出
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/users/me:
+    get:
+      tags: [auth]
+      summary: 当前用户
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: 未认证
+  /api/v1/knowledge-bases:
+    get:
+      tags: [knowledge-bases]
+      summary: 知识库列表
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [knowledge-bases]
+      summary: 创建知识库（触发 RAGFlow 建数据集）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KBCreate"
+      responses:
+        "201":
+          description: Created
+        "502":
+          description: RAGFlow 不可用
+  /api/v1/knowledge-bases/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [knowledge-bases]
+      summary: 知识库详情
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    delete:
+      tags: [knowledge-bases]
+      summary: 删除知识库
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No Content
+  /api/v1/knowledge-bases/{id}/documents:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [documents]
+      summary: 文档列表（自动同步解析状态）
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [documents]
+      summary: 上传文档（multipart/form-data，字段 file）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: 类型或大小不合法
+  /api/v1/documents/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [documents]
+      summary: 文档详情
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    delete:
+      tags: [documents]
+      summary: 删除文档
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No Content
+  /api/v1/documents/{id}/chunks:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [documents]
+      summary: 分块预览
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChunkOut"
+  /api/v1/documents/{id}/reprocess:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [documents]
+      summary: 重新解析
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/chat/sessions:
+    get:
+      tags: [chat]
+      summary: 会话列表
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [chat]
+      summary: 新建会话
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Created
+  /api/v1/chat/sessions/{id}/messages:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [chat]
+      summary: 消息历史
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [chat]
+      summary: 提问（返回答案与引用）
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+        "502":
+          description: RAGFlow 调用失败
+  /api/v1/chat/sessions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags: [chat]
+      summary: 删除会话
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No Content
+  /api/v1/rag/retrieve:
+    post:
+      tags: [rag]
+      summary: 仅检索（返回命中分块与相似度）
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/rag/debug:
+    post:
+      tags: [rag]
+      summary: RAG 调试（检索/生成耗时 + 分块 + 答案）
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/rag/debug/{trace_id}:
+    parameters:
+      - name: trace_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [rag]
+      summary: 查询调试 trace
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK

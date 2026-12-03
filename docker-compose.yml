@@ -1,0 +1,18 @@
+services:
+  bff:
+    build: .
+    container_name: bank-rag-bff
+    ports:
+      - "8001:8000"
+    environment:
+      RAGFLOW_BASE_URL: ${RAGFLOW_BASE_URL:-http://host.docker.internal:9380}
+      RAGFLOW_API_KEY: ${RAGFLOW_API_KEY:-}
+      DATABASE_URL: sqlite:////data/bank_rag.db
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      ROOT_USERNAME: ${ROOT_USERNAME:-root}
+      ROOT_PASSWORD: ${ROOT_PASSWORD:-123}
+    volumes:
+      - ./data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

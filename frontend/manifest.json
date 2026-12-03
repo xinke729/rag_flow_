@@ -1,0 +1,10 @@
+{
+  "name": "小暖 · 银行智能助手",
+  "short_name": "小暖",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8F0",
+  "theme_color": "#FF7A45",
+  "icons": []
+}
